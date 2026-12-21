@@ -12,35 +12,118 @@
 
     <div class="login-container">
         <section class="login-box">
-            <!-- ENCABEZADO CON MINI LOGO INSTITUCIONAL -->
+            <!-- LOGO INSTITUCIONAL -->
             <div style="display:flex; align-items:center; gap:18px; margin-bottom:22px; padding-bottom:16px; border-bottom:2px solid #cbd5e1;">
-                <div style="background:#0f4c81; color:#ffffff; width:62px; height:62px; border-radius:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 4px 10px rgba(15,76,129,0.25);">
-                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <div style="background:#0f4c81; color:#ffffff; width:62px; height:62px; border-radius:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                         <path d="M12 5v14M5 12h14"/>
                     </svg>
                 </div>
                 <div>
-                    <h2 style="margin:0; padding:0; border:none; font-size:23px;">Inicio de Sesion</h2>
-                    <p style="margin:2px 0 0; font-size:15px; color:#64748b; font-weight:600;">Hospital Publico — Personal Autorizado</p>
+                    <h2 style="margin:0; padding:0; border:none; font-size:23px;">Acceso al Sistema</h2>
+                    <p style="margin:2px 0 0; font-size:15px; color:#64748b; font-weight:600;">Hospital Publico — Selecciona tu perfil</p>
                 </div>
             </div>
 
-            <p style="font-size:16px; color:#334155; margin-bottom:20px; background:#f1f5f9; padding:14px 16px; border-radius:8px; border-left:4px solid #0d9488;">
-                Por favor, ingresa tu <b>DNI</b> y <b>Matricula Profesional</b> para acceder al sistema segun tu rol asignado.
-            </p>
+            <!-- SELECTOR DE PERFIL -->
+            <div style="display:flex; gap:10px; margin-bottom:22px;">
+                <button id="tabPac" class="btn btn-ok" style="flex:1;" onclick="mostrarTab('paciente')">Soy Paciente</button>
+                <button id="tabProf" class="btn" style="flex:1; background:#64748b;" onclick="mostrarTab('profesional')">Personal de Salud</button>
+            </div>
 
-            <label>Ingrese su DNI</label>
-            <input type="text" id="dniProf" placeholder="Ingresa tu DNI">
+            <!-- FORMULARIO PACIENTE (SIN MATRICULA) -->
+            <div id="formPaciente">
+                <p style="font-size:15.5px; color:#334155; margin-bottom:16px; background:#f1f5f9; padding:12px 15px; border-radius:8px; border-left:4px solid #0d9488;">
+                    Ingresa con tu <b>DNI</b> y tu <b>Nro de Historia Clinica</b> para consultar tus recetas.
+                </p>
+                <label>DNI del Paciente</label>
+                <input type="text" id="dniPac" placeholder="Ingresa tu DNI">
 
-            <label>ingrese su Matricula</label>
-            <input type="text" id="matProf" placeholder="Ingresa tu Matricula">
+                <label>Nro de Historia Clinica</label>
+                <input type="text" id="hcPac" placeholder="Ej: HC-1001">
 
-            <button class="btn" style="width:100%; margin-top:12px; font-size:18px;" onclick="ingresar()">Iniciar Sesion</button>
+                <button class="btn btn-ok" style="width:100%; margin-top:8px; font-size:18px;" onclick="ingresarPaciente()">Ingresar como Paciente</button>
+
+                <p style="text-align:center; margin-top:16px; font-size:15px;">
+                    ¿Sos paciente nuevo? <a href="#" onclick="mostrarTab('registro')" style="color:#0f4c81; font-weight:700;">Registrate aqui</a>
+                </p>
+            </div>
+
+            <!-- FORMULARIO REGISTRO PACIENTE NUEVO -->
+            <div id="formRegistro" style="display:none;">
+                <p style="font-size:15.5px; color:#334155; margin-bottom:14px; background:#f1f5f9; padding:12px; border-radius:8px;">
+                    Completa tus datos para darte de alta como paciente:
+                </p>
+                <input type="text" id="regDni" placeholder="DNI">
+                <input type="text" id="regNom" placeholder="Nombre">
+                <input type="text" id="regApe" placeholder="Apellido">
+                <label>Fecha de Nacimiento</label>
+                <input type="date" id="regNac">
+                <input type="text" id="regHc" placeholder="Nro Historia Clinica (ej: HC-1005)">
+                <button class="btn btn-ok" style="width:100%; font-size:17px;" onclick="registrarPaciente()">Crear Cuenta de Paciente</button>
+                <p style="text-align:center; margin-top:12px; font-size:15px;">
+                    <a href="#" onclick="mostrarTab('paciente')" style="color:#0f4c81; font-weight:700;">Volver al ingreso</a>
+                </p>
+            </div>
+
+            <!-- FORMULARIO PERSONAL DE SALUD (CON MATRICULA) -->
+            <div id="formProfesional" style="display:none;">
+                <p style="font-size:15.5px; color:#334155; margin-bottom:16px; background:#f1f5f9; padding:12px 15px; border-radius:8px; border-left:4px solid #0f4c81;">
+                    Ingresa tu <b>DNI</b> y <b>Matricula Profesional</b> para acceder segun tu rol (Medico o Farmaceutico).
+                </p>
+                <label>DNI del Profesional</label>
+                <input type="text" id="dniProf" placeholder="Ingresa tu DNI">
+
+                <label>Matricula Profesional</label>
+                <input type="text" id="matProf" placeholder="Ingresa tu Matricula">
+
+                <button class="btn" style="width:100%; margin-top:8px; font-size:18px;" onclick="ingresarProfesional()">Iniciar Sesion</button>
+            </div>
         </section>
     </div>
 
     <script>
-        async function ingresar() {
+        function mostrarTab(tipo) {
+            document.getElementById('formPaciente').style.display = tipo === 'paciente' ? 'block' : 'none';
+            document.getElementById('formRegistro').style.display = tipo === 'registro' ? 'block' : 'none';
+            document.getElementById('formProfesional').style.display = tipo === 'profesional' ? 'block' : 'none';
+
+            document.getElementById('tabPac').style.background = (tipo === 'paciente' || tipo === 'registro') ? '#0d9488' : '#64748b';
+            document.getElementById('tabProf').style.background = tipo === 'profesional' ? '#0f4c81' : '#64748b';
+        }
+
+        async function ingresarPaciente() {
+            const dni = document.getElementById('dniPac').value.trim();
+            const historia_clinica = document.getElementById('hcPac').value.trim();
+            const res = await fetch('/api/login-paciente', {
+                method: 'POST',
+                body: JSON.stringify({ dni: dni, historia_clinica: historia_clinica })
+            });
+            const pac = await res.json();
+            if (!res.ok) return alert(pac.error);
+
+            sessionStorage.setItem('paciente', JSON.stringify(pac));
+            location.href = '/paciente.html';
+        }
+
+        async function registrarPaciente() {
+            const res = await fetch('/api/pacientes', {
+                method: 'POST',
+                body: JSON.stringify({
+                    dni: document.getElementById('regDni').value,
+                    nombre: document.getElementById('regNom').value,
+                    apellido: document.getElementById('regApe').value,
+                    fecha_nacimiento: document.getElementById('regNac').value,
+                    historia_clinica: document.getElementById('regHc').value
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.error);
+            alert('Registro exitoso. Ya podes ingresar con tu DNI e Historia Clinica.');
+            mostrarTab('paciente');
+        }
+
+        async function ingresarProfesional() {
             const dni = document.getElementById('dniProf').value.trim();
             const matricula = document.getElementById('matProf').value.trim();
             const res = await fetch('/api/login', {

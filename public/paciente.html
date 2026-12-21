@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>SITDF-HP | Portal del Paciente</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header>
+        <h1>SITDF-HP — Portal del Paciente</h1>
+        <nav>
+            <span id="infoPac"></span>
+            <button onclick="salir()">Cerrar Sesion</button>
+        </nav>
+    </header>
+    <main>
+        <section class="box">
+            <h2>Mis Recetas Medicas Asignadas</h2>
+            <div class="inline-form">
+                <input type="text" id="filCod" placeholder="Filtrar por Codigo (RX-...)">
+                <select id="filEst">
+                    <option value="">Todos los estados</option>
+                    <option value="EMITIDA">EMITIDA</option>
+                    <option value="PARCIAL">PARCIAL</option>
+                    <option value="DISPENSADA">DISPENSADA</option>
+                    <option value="VENCIDA">VENCIDA</option>
+                </select>
+                <button class="btn" onclick="cargarMisRecetas()">Filtrar</button>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Codigo Receta</th>
+                        <th>Medicamento</th>
+                        <th>Posologia</th>
+                        <th>Retirado / Presc.</th>
+                        <th>Vencimiento</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody id="tbodyPac"></tbody>
+            </table>
+        </section>
+    </main>
+
+    <script>
+        const pac = JSON.parse(sessionStorage.getItem('paciente'));
+        if (!pac) {
+            alert('Debes iniciar sesion como paciente.');
+            location.href = '/index.html';
+        }
+        document.getElementById('infoPac').innerText = 'Paciente: ' + pac.nombre + ' ' + pac.apellido + ' (HC: ' + pac.historia_clinica + ')';
+
+        async function cargarMisRecetas() {
+            const params = new URLSearchParams({
+                dni: pac.dni,
+                codigo: document.getElementById('filCod').value,
+                estado: document.getElementById('filEst').value
+            });
+            const lista = await (await fetch('/api/recetas?' + params.toString())).json();
+            document.getElementById('tbodyPac').innerHTML = lista.length ? lista.map(function(r) {
+                return '<tr>' +
+                    '<td><b>' + r.codigo_receta + '</b></td>' +
+                    '<td>' + r.nombre_comercial + ' (' + r.concentracion + ')</td>' +
+                    '<td>' + r.posologia + '</td>' +
+                    '<td>' + r.cantidad_retirada + ' / ' + r.cantidad_prescripta + '</td>' +
+                    '<td>' + r.fecha_vencimiento.split('T')[0] + '</td>' +
+                    '<td><span class="badge ' + r.estado + '">' + r.estado + '</span></td>' +
+                '</tr>';
+            }).join('') : '<tr><td colspan="6">No tenes recetas registradas con ese filtro.</td></tr>';
+        }
+
+        function salir() {
+            sessionStorage.clear();
+            location.href = '/index.html';
+        }
+
+        cargarMisRecetas();
+    </script>
+</body>
+</html>
