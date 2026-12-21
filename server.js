@@ -85,6 +85,24 @@ const server = http.createServer((req, res) => {
                 return res.end(JSON.stringify(profs[0]));
             }
 
+            // LOGIN DE PACIENTE POR DNI E HISTORIA CLÍNICA
+            if (req.method === 'POST' && pathname === '/api/login-paciente') {
+                if (!data.dni || !data.historia_clinica) {
+                    res.writeHead(400);
+                    return res.end(JSON.stringify({ error: 'Ingrese DNI y Numero de Historia Clínica.' }));
+                }
+                const pacs = queryDB(
+                    "SELECT id_paciente, dni, nombre, apellido, historia_clinica FROM paciente " +
+                    "WHERE dni = '" + esc(data.dni) + "' AND historia_clinica = '" + esc(data.historia_clinica) + "' AND activo = TRUE"
+                );
+                if (pacs.length === 0) {
+                    res.writeHead(401);
+                    return res.end(JSON.stringify({ error: 'Paciente no encontrado o datos incorrectos.' }));
+                }
+                return res.end(JSON.stringify(pacs[0]));
+            }
+
+
             // SPRINT 1A: PACIENTES
             if (pathname === '/api/pacientes') {
                 if (req.method === 'GET') {
