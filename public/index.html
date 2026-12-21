@@ -92,6 +92,8 @@
             document.getElementById('tabProf').style.background = tipo === 'profesional' ? '#0f4c81' : '#64748b';
         }
 
+            // FUNCIONES DE INGRESO DE UN PACIENTE // 
+
         async function ingresarPaciente() {
             const dni = document.getElementById('dniPac').value.trim();
             const historia_clinica = document.getElementById('hcPac').value.trim();
@@ -105,6 +107,8 @@
             sessionStorage.setItem('paciente', JSON.stringify(pac));
             location.href = '/paciente.html';
         }
+
+        // FUNCIONES DE REGISTRO DE UN PACIENTE NUEVO //
 
         async function registrarPaciente() {
             const res = await fetch('/api/pacientes', {
@@ -122,6 +126,8 @@
             alert('Registro exitoso. Ya podes ingresar con tu DNI e Historia Clinica.');
             mostrarTab('paciente');
         }
+
+        // FUNCIONES DE INGRESO DE UN PROFESIONAL //
 
         async function ingresarProfesional() {
             const dni = document.getElementById('dniProf').value.trim();
