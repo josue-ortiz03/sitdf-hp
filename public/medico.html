@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>SITDF-HP | Sprint 2 - Panel Médico</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header>
+        <h1>Sprint 2: Prescripción Médica Digitalizada</h1>
+        <nav>
+            <span id="infoProf"></span>
+            <a href="/catalogos.html">Catálogos</a>
+            <button onclick="salir()">Salir</button>
+        </nav>
+    </header>
+    <main>
+        <!-- FORMULARIO EMISIÓN DE RECETA -->
+        <section class="box">
+            <h2>Emitir Nueva Receta Médica</h2>
+            <div class="grid-2">
+                <div>
+                    <label>Paciente</label>
+                    <select id="selPaciente"></select>
+                    <label>Medicamento (Vademécum)</label>
+                    <select id="selMedicamento"></select>
+                </div>
+                <div>
+                    <label>Cantidad Prescripta</label>
+                    <input type="number" id="cantPresc" placeholder="Ej: 20">
+                    <label>Fecha de Vencimiento de Receta</label>
+                    <input type="date" id="fecVenc">
+                    <label>Posología / Indicaciones</label>
+                    <input type="text" id="posologia" placeholder="Ej: 1 comprimido cada 8 hs por 7 días">
+                </div>
+            </div>
+            <button class="btn btn-ok" onclick="emitirReceta()">Emitir Receta Digital</button>
+        </section>
+
+        <!-- BÚSQUEDA Y GESTIÓN DE ESTADOS DE RECETA -->
+        <section class="box">
+            <h2>Búsqueda y Gestión de Recetas</h2>
+            <div class="inline-form">
+                <input type="text" id="filDni" placeholder="DNI del Paciente">
+                <input type="text" id="filCod" placeholder="Código de Receta (RX-...)">
+                <select id="filEst">
+                    <option value="">Todos los estados</option>
+                    <option value="EMITIDA">EMITIDA</option>
+                    <option value="PARCIAL">PARCIAL</option>
+                    <option value="DISPENSADA">DISPENSADA</option>
+                    <option value="VENCIDA">VENCIDA</option>
+                    <option value="ANULADA">ANULADA</option>
+                </select>
+                <button class="btn" onclick="buscarRecetas()">Filtrar</button>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Código</th>
+                        <th>Paciente (DNI)</th>
+                        <th>Medicamento</th>
+                        <th>Retirado / Presc.</th>
+                        <th>Vencimiento</th>
+                        <th>Estado</th>
+                        <th>Acción</th>
+                    </tr>
+                </thead>
+                <tbody id="tbodyRecetas"></tbody>
+            </table>
+        </section>
+    </main>
+
+    <script>
+        // Protección de ruta: verifica que el usuario logueado tenga rol MEDICO
+        const prof = JSON.parse(sessionStorage.getItem('profesional'));
+        if (!prof || prof.rol !== 'MEDICO') {
+            alert('Acceso exclusivo para rol MEDICO.');
+            location.href = '/index.html';
+        }
+        document.getElementById('infoProf').innerText = 'Dr/a. ' + prof.nombre + ' ' + prof.apellido + ' (' + prof.matricula + ')';
+
+        // Carga listas desplegables de pacientes y medicamentos
+        async function init() {
+            const pacs = await (await fetch('/api/pacientes')).json();
+            document.getElementById('selPaciente').innerHTML = pacs.map(function(p) {
+                return '<option value="' + p.id_paciente + '">' + p.apellido + ', ' + p.nombre + ' (DNI: ' + p.dni + ')</option>';
+            }).join('');
+
+            const meds = await (await fetch('/api/medicamentos')).json();
+            document.getElementById('selMedicamento').innerHTML = meds.map(function(m) {
+                return '<option value="' + m.id_medicamento + '">' + m.nombre_comercial + ' ' + m.concentracion + ' (Stock disp: ' + m.stock_actual + ')</option>';
+            }).join('');
+
+            buscarRecetas();
+        }
+
+        // Envía los datos de la nueva receta al BackEnd
+        async function emitirReceta() {
+            const res = await fetch('/api/recetas', {
+                method: 'POST',
+                body: JSON.stringify({
+                    id_paciente: document.getElementById('selPaciente').value,
+                    id_profesional: prof.id_profesional,
+                    id_medicamento: document.getElementById('selMedicamento').value,
+                    cantidad_prescripta: document.getElementById('cantPresc').value,
+                    fecha_vencimiento: document.getElementById('fecVenc').value,
+                    posologia: document.getElementById('posologia').value
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.error);
+            alert('Receta emitida con código: ' + data.codigo_receta);
+            document.getElementById('cantPresc').value = '';
+            document.getElementById('posologia').value = '';
+            buscarRecetas();
+        }
+
+        // Filtra recetas por DNI, código o estado
+        async function buscarRecetas() {
+            const params = new URLSearchParams({
+                dni: document.getElementById('filDni').value,
+                codigo: document.getElementById('filCod').value,
+                estado: document.getElementById('filEst').value
+            });
+            const lista = await (await fetch('/api/recetas?' + params.toString())).json();
+            document.getElementById('tbodyRecetas').innerHTML = lista.map(function(r) {
+                const puedeAnular = ['EMITIDA', 'PARCIAL'].includes(r.estado);
+                return '<tr>' +
+                    '<td><b>' + r.codigo_receta + '</b></td>' +
+                    '<td>' + r.paciente_apellido + ', ' + r.paciente_nombre + ' (' + r.paciente_dni + ')</td>' +
+                    '<td>' + r.nombre_comercial + ' ' + r.concentracion + '</td>' +
+                    '<td>' + r.cantidad_retirada + ' / ' + r.cantidad_prescripta + '</td>' +
+                    '<td>' + r.fecha_vencimiento.split('T')[0] + '</td>' +
+                    '<td><span class="badge ' + r.estado + '">' + r.estado + '</span></td>' +
+                    '<td>' + (puedeAnular ? '<button class="btn btn-del" onclick="anular(' + r.id_receta + ')">Anular</button>' : '-') + '</td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        // Anula una receta vigente
+        async function anular(id) {
+            await fetch('/api/recetas/' + id + '/anular', { method: 'PUT' });
+            buscarRecetas();
+        }
+
+        function salir() {
+            sessionStorage.clear();
+            location.href = '/index.html';
+        }
+
+        init();
+    </script>
+</body>
+</html>

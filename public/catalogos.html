@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>SITDF-HP | Sprint 1 - Catálogos y Lotes</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header>
+        <h1>Sprint 1: Catálogos Maestros y Control de Lotes</h1>
+        <nav>
+            <a href="/index.html">Inicio</a>
+            <a href="/medico.html">Panel Médico</a>
+            <a href="/farmacia.html">Panel Farmacia</a>
+        </nav>
+    </header>
+    <main>
+        <div class="grid-2">
+            <!-- FORMULARIO ALTA DE PACIENTE -->
+            <section class="box">
+                <h2>Registrar Paciente</h2>
+                <input type="text" id="pDni" placeholder="DNI">
+                <input type="text" id="pNom" placeholder="Nombre">
+                <input type="text" id="pApe" placeholder="Apellido">
+                <label>Fecha de Nacimiento</label>
+                <input type="date" id="pNac">
+                <input type="text" id="pHc" placeholder="N° Historia Clínica (ej: HC-1005)">
+                <button class="btn btn-ok" onclick="crearPaciente()">Guardar Paciente</button>
+            </section>
+
+            <!-- FORMULARIO ALTA DE PROFESIONAL -->
+            <section class="box">
+                <h2>Registrar Profesional</h2>
+                <input type="text" id="prDni" placeholder="DNI">
+                <input type="text" id="prMat" placeholder="Matrícula (ej: MP-6010)">
+                <input type="text" id="prNom" placeholder="Nombre">
+                <input type="text" id="prApe" placeholder="Apellido">
+                <select id="prRol">
+                    <option value="MEDICO">MEDICO</option>
+                    <option value="FARMACEUTICO">FARMACEUTICO</option>
+                </select>
+                <button class="btn btn-ok" onclick="crearProfesional()">Guardar Profesional</button>
+            </section>
+        </div>
+
+        <div class="grid-2">
+            <!-- FORMULARIO ALTA EN VADEMÉCUM -->
+            <section class="box">
+                <h2>Alta en Vademécum (Medicamento)</h2>
+                <input type="text" id="mCod" placeholder="Código Vademécum (ej: VAD-005)">
+                <input type="text" id="mPrin" placeholder="Principio Activo">
+                <input type="text" id="mCom" placeholder="Nombre Comercial">
+                <input type="text" id="mConc" placeholder="Concentración (ej: 500 mg)">
+                <input type="text" id="mForma" placeholder="Forma Farmacéutica (ej: Comprimidos)">
+                <input type="number" id="mMin" placeholder="Stock Mínimo" value="20">
+                <button class="btn" onclick="crearMedicamento()">Registrar Medicamento</button>
+            </section>
+
+            <!-- FORMULARIO INGRESO DE LOTE -->
+            <section class="box">
+                <h2>Cargar Nuevo Lote de Medicamento</h2>
+                <label>Medicamento</label>
+                <select id="lMed"></select>
+                <input type="text" id="lNum" placeholder="Número de Lote (ej: LOT-2026-A)">
+                <label>Fecha de Vencimiento</label>
+                <input type="date" id="lVenc">
+                <input type="number" id="lCant" placeholder="Cantidad Disponible">
+                <button class="btn btn-ok" onclick="crearLote()">Ingresar Lote</button>
+            </section>
+        </div>
+
+        <!-- TABLA DE LOTES ORDENADOS POR FEFO -->
+        <section class="box">
+            <h2>Inventario de Lotes Registrados (Ordenados por Vencimiento FEFO)</h2>
+            <table>
+                <thead>
+                    <tr><th>Lote</th><th>Medicamento</th><th>Vencimiento</th><th>Disponible</th><th>Estado</th></tr>
+                </thead>
+                <tbody id="tbodyLotes"></tbody>
+            </table>
+        </section>
+    </main>
+
+    <script>
+        // Carga medicamentos en el selector y dibuja la tabla de lotes
+        async function cargarTodo() {
+            const meds = await (await fetch('/api/medicamentos')).json();
+            document.getElementById('lMed').innerHTML = meds.map(function(m) {
+                return '<option value="' + m.id_medicamento + '">' +
+                    m.nombre_comercial + ' - ' + m.concentracion + ' (Stock actual: ' + m.stock_actual + ')</option>';
+            }).join('');
+
+            const lotes = await (await fetch('/api/lotes')).json();
+            document.getElementById('tbodyLotes').innerHTML = lotes.map(function(l) {
+                return '<tr>' +
+                    '<td><b>' + l.numero_lote + '</b></td>' +
+                    '<td>' + l.nombre_comercial + ' (' + l.concentracion + ')</td>' +
+                    '<td>' + l.fecha_vencimiento.split('T')[0] + '</td>' +
+                    '<td>' + l.cantidad_disponible + '</td>' +
+                    '<td><span class="badge ' + l.estado + '">' + l.estado + '</span></td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        // Función auxiliar para enviar formularios POST a la API
+        async function postJSON(url, payload) {
+            const res = await fetch(url, { method: 'POST', body: JSON.stringify(payload) });
+            const data = await res.json();
+            if (!res.ok) return alert(data.error);
+            alert('Guardado correctamente.');
+            cargarTodo();
+        }
+
+        function crearPaciente() {
+            postJSON('/api/pacientes', {
+                dni: document.getElementById('pDni').value,
+                nombre: document.getElementById('pNom').value,
+                apellido: document.getElementById('pApe').value,
+                fecha_nacimiento: document.getElementById('pNac').value,
+                historia_clinica: document.getElementById('pHc').value
+            });
+        }
+
+        function crearProfesional() {
+            postJSON('/api/profesionales', {
+                dni: document.getElementById('prDni').value,
+                matricula: document.getElementById('prMat').value,
+                nombre: document.getElementById('prNom').value,
+                apellido: document.getElementById('prApe').value,
+                rol: document.getElementById('prRol').value
+            });
+        }
+
+        function crearMedicamento() {
+            postJSON('/api/medicamentos', {
+                codigo_vademecum: document.getElementById('mCod').value,
+                principio_activo: document.getElementById('mPrin').value,
+                nombre_comercial: document.getElementById('mCom').value,
+                concentracion: document.getElementById('mConc').value,
+                forma_farmaceutica: document.getElementById('mForma').value,
+                stock_minimo: document.getElementById('mMin').value
+            });
+        }
+
+        function crearLote() {
+            postJSON('/api/lotes', {
+                id_medicamento: document.getElementById('lMed').value,
+                numero_lote: document.getElementById('lNum').value,
+                fecha_vencimiento: document.getElementById('lVenc').value,
+                cantidad_disponible: document.getElementById('lCant').value
+            });
+        }
+
+        cargarTodo();
+    </script>
+</body>
+</html>

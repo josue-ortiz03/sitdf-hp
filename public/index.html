@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>SITDF-HP | Inicio de Sesion</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header>
+        <h1>SITDF-HP — Sistema Integral de Trazabilidad de Medicamentos</h1>
+    </header>
+
+    <div class="login-container">
+        <section class="login-box">
+            <!-- ENCABEZADO CON MINI LOGO INSTITUCIONAL -->
+            <div style="display:flex; align-items:center; gap:18px; margin-bottom:22px; padding-bottom:16px; border-bottom:2px solid #cbd5e1;">
+                <div style="background:#0f4c81; color:#ffffff; width:62px; height:62px; border-radius:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0; box-shadow:0 4px 10px rgba(15,76,129,0.25);">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 5v14M5 12h14"/>
+                    </svg>
+                </div>
+                <div>
+                    <h2 style="margin:0; padding:0; border:none; font-size:23px;">Inicio de Sesion</h2>
+                    <p style="margin:2px 0 0; font-size:15px; color:#64748b; font-weight:600;">Hospital Publico — Personal Autorizado</p>
+                </div>
+            </div>
+
+            <p style="font-size:16px; color:#334155; margin-bottom:20px; background:#f1f5f9; padding:14px 16px; border-radius:8px; border-left:4px solid #0d9488;">
+                Por favor, ingresa tu <b>DNI</b> y <b>Matricula Profesional</b> para acceder al sistema segun tu rol asignado.
+            </p>
+
+            <label>Ingrese su DNI</label>
+            <input type="text" id="dniProf" placeholder="Ingresa tu DNI">
+
+            <label>ingrese su Matricula</label>
+            <input type="text" id="matProf" placeholder="Ingresa tu Matricula">
+
+            <button class="btn" style="width:100%; margin-top:12px; font-size:18px;" onclick="ingresar()">Iniciar Sesion</button>
+        </section>
+    </div>
+
+    <script>
+        async function ingresar() {
+            const dni = document.getElementById('dniProf').value.trim();
+            const matricula = document.getElementById('matProf').value.trim();
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                body: JSON.stringify({ dni: dni, matricula: matricula })
+            });
+            const prof = await res.json();
+            if (!res.ok) return alert(prof.error);
+
+            sessionStorage.setItem('profesional', JSON.stringify(prof));
+            location.href = prof.rol === 'MEDICO' ? '/medico.html' : '/farmacia.html';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>SITDF-HP | Sprint 3 - Farmacia Central (FEFO)</title>
+    <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+    <header>
+        <h1>Sprint 3: Farmacia Central — Dispensación FEFO e Inventario</h1>
+        <nav>
+            <span id="infoProf"></span>
+            <a href="/catalogos.html">Cargar Lotes</a>
+            <button onclick="salir()">Salir</button>
+        </nav>
+    </header>
+    <main>
+        <!-- PANEL DE ALERTAS DE INVENTARIO -->
+        <section class="box">
+            <h2>Alertas de Control de Inventario (Stock Mínimo y Lotes Próximos a Vencer)</h2>
+            <div id="contenedorAlertas" class="grid-2"></div>
+        </section>
+
+        <!-- DISPENSA CON ALGORITMO FEFO -->
+        <section class="box">
+            <h2>Dispensación de Recetas (Descuento Automático FEFO)</h2>
+            <div class="inline-form">
+                <input type="text" id="filDni" placeholder="Buscar por DNI Paciente">
+                <input type="text" id="filCod" placeholder="Código Receta (RX-...)">
+                <select id="filEst">
+                    <option value="">Todos los estados</option>
+                    <option value="EMITIDA">EMITIDA</option>
+                    <option value="PARCIAL">PARCIAL</option>
+                    <option value="DISPENSADA">DISPENSADA</option>
+                    <option value="VENCIDA">VENCIDA</option>
+                </select>
+                <button class="btn" onclick="cargarRecetas()">Filtrar</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Código</th>
+                        <th>Paciente</th>
+                        <th>Medicamento</th>
+                        <th>Retirado / Presc.</th>
+                        <th>Estado</th>
+                        <th>Dispensar (FEFO)</th>
+                    </tr>
+                </thead>
+                <tbody id="tbodyFarmacia"></tbody>
+            </table>
+        </section>
+
+        <!-- HISTORIAL DE DISPENSACIONES -->
+        <section class="box">
+            <h2>Historial de Dispensaciones Realizadas (Trazabilidad Lote ↔ Paciente)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Receta</th>
+                        <th>Medicamento</th>
+                        <th>Lote Descontado</th>
+                        <th>Cant.</th>
+                        <th>DNI Retira</th>
+                        <th>Titular</th>
+                    </tr>
+                </thead>
+                <tbody id="tbodyHist"></tbody>
+            </table>
+        </section>
+    </main>
+
+    <script>
+        // Protección de ruta: verifica rol FARMACEUTICO
+        const prof = JSON.parse(sessionStorage.getItem('profesional'));
+        if (!prof || prof.rol !== 'FARMACEUTICO') {
+            alert('Acceso exclusivo para rol FARMACEUTICO.');
+            location.href = '/index.html';
+        }
+        document.getElementById('infoProf').innerText = 'Farm. ' + prof.nombre + ' ' + prof.apellido + ' (' + prof.matricula + ')';
+
+        // Consulta alertas de stock crítico y lotes que vencen en <= 30 días
+        async function cargarAlertas() {
+            const data = await (await fetch('/api/alertas')).json();
+            const htmlStock = data.bajoStock.map(function(m) {
+                return '<div class="alert-card"><b>Stock Crítico:</b> ' + m.nombre_comercial + ' (' + m.concentracion + ') — Actual: <b>' + m.stock_actual + '</b> / Mínimo: ' + m.stock_minimo + '</div>';
+            }).join('') || '<p>Sin medicamentos bajo stock mínimo.</p>';
+
+            const htmlVenc = data.proximosVencer.map(function(l) {
+                return '<div class="alert-card"><b>Próximo a vencer (&lt;=30d):</b> Lote <b>' + l.numero_lote + '</b> (' + l.nombre_comercial + ') — Vence: ' + l.fecha_vencimiento.split('T')[0] + ' (' + l.cantidad_disponible + ' u.)</div>';
+            }).join('') || '<p>Sin lotes próximos a vencer.</p>';
+
+            document.getElementById('contenedorAlertas').innerHTML = '<div>' + htmlStock + '</div><div>' + htmlVenc + '</div>';
+        }
+
+        // Lista recetas disponibles para dispensar
+        async function cargarRecetas() {
+            const params = new URLSearchParams({
+                dni: document.getElementById('filDni').value,
+                codigo: document.getElementById('filCod').value,
+                estado: document.getElementById('filEst').value
+            });
+            const lista = await (await fetch('/api/recetas?' + params.toString())).json();
+            document.getElementById('tbodyFarmacia').innerHTML = lista.map(function(r) {
+                const pendiente = r.cantidad_prescripta - r.cantidad_retirada;
+                const habilitada = ['EMITIDA', 'PARCIAL'].includes(r.estado);
+                return '<tr>' +
+                    '<td><b>' + r.codigo_receta + '</b></td>' +
+                    '<td>' + r.paciente_apellido + ', ' + r.paciente_nombre + ' (' + r.paciente_dni + ')</td>' +
+                    '<td>' + r.nombre_comercial + ' ' + r.concentracion + '</td>' +
+                    '<td>' + r.cantidad_retirada + ' / ' + r.cantidad_prescripta + ' (Pend: <b>' + pendiente + '</b>)</td>' +
+                    '<td><span class="badge ' + r.estado + '">' + r.estado + '</span></td>' +
+                    '<td>' + (habilitada
+                        ? '<button class="btn btn-ok" onclick="dispensar(' + r.id_receta + ', \'' + r.paciente_dni + '\', ' + pendiente + ')">Dispensar</button>'
+                        : 'No disponible') + '</td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        // Ejecuta la dispensación enviando cantidad y DNI de quien retira al algoritmo FEFO
+        async function dispensar(id_receta, dniTitular, pendiente) {
+            const cant = prompt('Cantidad a entregar (Saldo pendiente: ' + pendiente + '):', pendiente);
+            if (!cant) return;
+            const dni_retira = prompt('DNI de la persona que retira:', dniTitular);
+            if (!dni_retira) return;
+            const es_titular = (dni_retira.trim() === dniTitular.trim());
+
+            const res = await fetch('/api/dispensaciones', {
+                method: 'POST',
+                body: JSON.stringify({
+                    id_receta: id_receta,
+                    id_profesional: prof.id_profesional,
+                    cantidad_entregada: Number(cant),
+                    dni_retira: dni_retira,
+                    es_titular: es_titular
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) return alert(data.error);
+
+            alert('Dispensación exitosa.\nEstado receta: ' + data.estado_receta + '\nLotes descontados (FEFO): ' + data.lotes_afectados.join(', '));
+            cargarRecetas();
+            cargarAlertas();
+            cargarHistorial();
+        }
+
+        // Renderiza el historial de trazabilidad de entregas
+        async function cargarHistorial() {
+            const hist = await (await fetch('/api/dispensaciones')).json();
+            document.getElementById('tbodyHist').innerHTML = hist.map(function(h) {
+                return '<tr>' +
+                    '<td>' + h.fecha_dispensacion.replace('T', ' ').slice(0, 16) + '</td>' +
+                    '<td><b>' + h.codigo_receta + '</b></td>' +
+                    '<td>' + h.nombre_comercial + '</td>' +
+                    '<td>' + h.numero_lote + '</td>' +
+                    '<td>' + h.cantidad_entregada + '</td>' +
+                    '<td>' + h.dni_retira + '</td>' +
+                    '<td>' + (h.es_titular ? 'Sí (Titular)' : 'No (Tercero)') + '</td>' +
+                '</tr>';
+            }).join('');
+        }
+
+        function salir() {
+            sessionStorage.clear();
+            location.href = '/index.html';
+        }
+
+        cargarAlertas();
+        cargarRecetas();
+        cargarHistorial();
+    </script>
+</body>
+</html>
